@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gravitas — Le Poids des Mots</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Inconsolata:wght@300;400&display=swap');
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --ink: #0a090c;
+  --paper: #f5f0e8;
+  --paper2: #ede7d8;
+  --gold: #c8a96e;
+  --gold2: #e8c98a;
+  --rust: #8b3a2a;
+  --teal: #2a5c5a;
+  --violet: #3d2b5e;
+  --sand: #d4b896;
+  --dim: rgba(10,9,12,0.35);
+  --serif: 'Cormorant Garamond', Georgia, serif;
+  --mono: 'Inconsolata', 'Courier New', monospace;
+}
+
+html, body {
+  width: 100%; height: 100%;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--serif);
+  overflow: hidden;
+}
+
+/* ── GRAIN OVERLAY ── */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  opacity: .35;
+  pointer-events: none;
+  z-index: 1000;
+}
+
+/* ── CANVAS LAYER ── */
+#starfield {
+  position: fixed; inset: 0;
+  z-index: 0;
+}
+
+/* ── LAYOUT ── */
+#app {
+  position: relative;
+  width: 100%; height: 100%;
+  display: grid;
+  grid-template-columns: 280px 1fr 320px;
+  grid-template-rows: 1fr;
+  z-index: 2;
+  pointer-events: none;
+}
+#app > * { pointer-events: all; }
+
+/* ── LEFT PANEL ── */
+#left {
+  display: flex;
+  flex-direction: column;
+  padding: 32px 24px 32px 32px;
+  border-right: 1px solid rgba(200,169,110,0.15);
+  background: linear-gradient(to right, rgba(10,9,12,0.92), rgba(10,9,12,0.7));
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+#left::-webkit-scrollbar { display: none; }
+
+.logo {
+  font-size: 28px;
+  font-weight: 300;
+  letter-spacing: -0.5px;
+  color: var(--gold);
+  margin-bottom: 4px;
+  font-style: italic;
+}
+.logo-sub {
+  font-size: 11px;
+  color: rgba(200,169,110,0.5);
+  font-family: var(--mono);
+  letter-spacing: .12em;
+  margin-bottom: 32px;
+  text-transform: uppercase;
+}
+
+.section-label {
+  font-size: 9px;
+  font-family: var(--mono);
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: rgba(245,240,232,0.35);
+  margin-bottom: 12px;
+}
+
+/* Concept pills */
+.concept-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 32px;
+}
+.concept-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 2px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all .2s;
+  background: transparent;
+  font-family: var(--serif);
+  font-size: 15px;
+  color: rgba(245,240,232,0.6);
+  text-align: left;
+  font-style: italic;
+}
+.concept-btn:hover {
+  color: var(--paper);
+  border-color: rgba(200,169,110,0.2);
+  background: rgba(200,169,110,0.06);
+}
+.concept-btn.active {
+  color: var(--gold2);
+  border-color: rgba(200,169,110,0.4);
+  background: rgba(200,169,110,0.1);
+}
+.concept-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  opacity: .5;
+}
+.concept-btn.active .concept-dot { opacity: 1; }
+
+.concept-weight-bar {
+  height: 1px;
+  background: rgba(200,169,110,0.15);
+  margin: 20px 0;
+}
+
+/* Dimension legend */
+.dim-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dim-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: rgba(245,240,232,0.5);
+  font-family: var(--mono);
+}
+.dim-swatch {
+  width: 24px; height: 2px;
+  border-radius: 1px;
+}
+
+/* ── CENTER ── */
+#center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+
+#orbit-container {
+  position: relative;
+  width: 560px; height: 560px;
+  flex-shrink: 0;
+}
+
+/* Central concept label */
+#concept-center {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  pointer-events: none;
+  z-index: 5;
+  transition: opacity .4s;
+}
+#concept-name {
+  font-size: 42px;
+  font-weight: 300;
+  font-style: italic;
+  color: var(--gold2);
+  letter-spacing: -1px;
+  line-height: 1;
+  text-shadow: 0 0 60px rgba(200,169,110,0.4);
+}
+#concept-universal {
+  font-size: 11px;
+  font-family: var(--mono);
+  color: rgba(200,169,110,0.5);
+  letter-spacing: .1em;
+  margin-top: 6px;
+}
+
+/* Orbit ring */
+.orbit-ring {
+  position: absolute;
+  top: 50%; left: 50%;
+  border-radius: 50%;
+  border: 1px solid rgba(200,169,110,0.08);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* Culture nodes on orbit */
+.culture-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  z-index: 10;
+  transition: transform .15s;
+}
+.culture-node:hover { transform: translate(-50%, -50%) scale(1.15); }
+
+.c-orb {
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  position: relative;
+  transition: box-shadow .2s;
+}
+.culture-node.active .c-orb {
+  box-shadow: 0 0 0 2px var(--gold), 0 0 24px rgba(200,169,110,0.4);
+}
+.c-label {
+  position: absolute;
+  white-space: nowrap;
+  font-size: 10px;
+  font-family: var(--mono);
+  color: rgba(245,240,232,0.55);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+/* Weight line from center to node */
+.weight-line {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform-origin: 0 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: .25;
+}
+
+/* Center glow */
+#center-glow {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%,-50%);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 2;
+  transition: all .6s;
+}
+
+/* Bottom instruction */
+#instruction {
+  margin-top: 20px;
+  font-size: 12px;
+  font-family: var(--mono);
+  color: rgba(245,240,232,0.25);
+  letter-spacing: .08em;
+  text-align: center;
+}
+
+/* ── RIGHT PANEL ── */
+#right {
+  display: flex;
+  flex-direction: column;
+  padding: 32px 32px 32px 24px;
+  border-left: 1px solid rgba(200,169,110,0.15);
+  background: linear-gradient(to left, rgba(10,9,12,0.92), rgba(10,9,12,0.7));
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(200,169,110,0.2) transparent;
+  transition: opacity .4s;
+}
+#right::-webkit-scrollbar { width: 3px; }
+#right::-webkit-scrollbar-thumb { background: rgba(200,169,110,0.2); }
+
+.right-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  gap: 16px;
+  text-align: center;
+  color: rgba(245,240,232,0.2);
+}
+.right-placeholder .big { font-size: 48px; font-style: italic; font-weight: 300; }
+.right-placeholder p { font-size: 12px; font-family: var(--mono); letter-spacing: .08em; line-height: 1.7; }
+
+/* Culture fiche */
+.culture-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 24px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid rgba(200,169,110,0.15);
+}
+.culture-flag-big { font-size: 36px; flex-shrink: 0; }
+.culture-title { font-size: 26px; font-weight: 300; font-style: italic; color: var(--gold2); line-height: 1; }
+.culture-region { font-size: 10px; font-family: var(--mono); color: rgba(200,169,110,0.5); letter-spacing: .1em; margin-top: 4px; text-transform: uppercase; }
+
+/* Weight gauge */
+.weight-block {
+  margin-bottom: 20px;
+}
+.weight-block-title {
+  font-size: 9px;
+  font-family: var(--mono);
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: rgba(245,240,232,0.3);
+  margin-bottom: 10px;
+}
+.weight-concept-name {
+  font-size: 20px;
+  font-style: italic;
+  font-weight: 300;
+  color: var(--paper);
+  margin-bottom: 6px;
+}
+.weight-gauge-wrap {
+  height: 4px;
+  background: rgba(245,240,232,0.08);
+  border-radius: 2px;
+  margin-bottom: 4px;
+  overflow: hidden;
+}
+.weight-gauge-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width .8s cubic-bezier(.4,0,.2,1);
+}
+.weight-num {
+  font-size: 10px;
+  font-family: var(--mono);
+  color: rgba(245,240,232,0.35);
+  display: flex;
+  justify-content: space-between;
+}
+
+/* Expression modes */
+.expression-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.expression-card {
+  border: 1px solid rgba(200,169,110,0.12);
+  border-radius: 2px;
+  padding: 12px 14px;
+  background: rgba(200,169,110,0.04);
+}
+.expression-type {
+  font-size: 9px;
+  font-family: var(--mono);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: rgba(200,169,110,0.5);
+  margin-bottom: 5px;
+}
+.expression-text {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--paper);
+  font-style: italic;
+}
+
+/* Friction table */
+.friction-block { margin-bottom: 20px; }
+.friction-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(245,240,232,0.06);
+  font-size: 12px;
+}
+.friction-row:last-child { border-bottom: none; }
+.friction-culture { color: rgba(245,240,232,0.5); font-family: var(--mono); font-size: 10px; width: 70px; flex-shrink: 0; }
+.friction-bar-wrap { flex: 1; height: 2px; background: rgba(245,240,232,0.08); border-radius: 1px; }
+.friction-bar { height: 100%; border-radius: 1px; }
+.friction-label { font-size: 10px; font-family: var(--mono); color: rgba(245,240,232,0.3); width: 50px; text-align: right; }
+
+/* Quote block */
+.quote-block {
+  border-left: 2px solid rgba(200,169,110,0.3);
+  padding: 10px 14px;
+  margin: 16px 0;
+  font-size: 14px;
+  font-style: italic;
+  color: rgba(245,240,232,0.7);
+  line-height: 1.7;
+}
+.quote-source {
+  font-size: 10px;
+  font-family: var(--mono);
+  color: rgba(200,169,110,0.4);
+  margin-top: 6px;
+  font-style: normal;
+}
+
+/* Translation risk */
+.risk-block {
+  background: rgba(139,58,42,0.1);
+  border: 1px solid rgba(139,58,42,0.2);
+  border-radius: 2px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+}
+.risk-title {
+  font-size: 9px;
+  font-family: var(--mono);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: rgba(200,100,80,0.7);
+  margin-bottom: 6px;
+}
+.risk-text {
+  font-size: 13px;
+  line-height: 1.65;
+  color: rgba(245,240,232,0.75);
+}
+
+/* Anim */
+@keyframes pulse-glow {
+  0%, 100% { opacity: .6; transform: translate(-50%,-50%) scale(1); }
+  50% { opacity: 1; transform: translate(-50%,-50%) scale(1.08); }
+}
+@keyframes orbit-float {
+  0%, 100% { transform: translate(-50%,-50%) translateY(0); }
+  50% { transform: translate(-50%,-50%) translateY(-4px); }
+}
+.culture-node { animation: orbit-float 4s ease-in-out infinite; }
+.culture-node:nth-child(2n) { animation-delay: -1.2s; }
+.culture-node:nth-child(3n) { animation-delay: -2.4s; }
+
+@keyframes fade-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.fade-in { animation: fade-in .4s ease both; }
+</style>
+</head>
+<body>
+
+<canvas id="starfield"></canvas>
+
+<div id="app">
+  <!-- LEFT -->
+  <div id="left">
+    <div class="logo">Gravitas</div>
+    <div class="logo-sub">Le poids des mots</div>
+
+    <div class="section-label">Concepts universels</div>
+    <div class="concept-list" id="conceptList"></div>
+
+    <div class="concept-weight-bar"></div>
+
+    <div class="section-label">Lecture du diagramme</div>
+    <div class="dim-legend">
+      <div class="dim-row">
+        <div class="dim-swatch" style="background:var(--gold);"></div>
+        <span>Taille de l'orbe = poids culturel</span>
+      </div>
+      <div class="dim-row">
+        <div class="dim-swatch" style="background:rgba(245,240,232,.4);"></div>
+        <span>Distance = centralité dans la vie</span>
+      </div>
+      <div class="dim-row">
+        <div class="dim-swatch" style="background:var(--rust);width:8px;height:8px;border-radius:50%;"></div>
+        <span>Couleur = mode d'expression</span>
+      </div>
+    </div>
+
+    <div style="margin-top:auto;padding-top:24px;">
+      <div class="section-label">Mode d'expression</div>
+      <div class="dim-legend">
+        <div class="dim-row"><div class="dim-swatch" style="background:#c8a96e;"></div><span>Direct / explicite</span></div>
+        <div class="dim-row"><div class="dim-swatch" style="background:#5a8a7a;"></div><span>Indirect / implicite</span></div>
+        <div class="dim-row"><div class="dim-swatch" style="background:#7a5a9a;"></div><span>Rituel / codé</span></div>
+        <div class="dim-row"><div class="dim-swatch" style="background:#8b3a2a;"></div><span>Silencieux / corporel</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER -->
+  <div id="center">
+    <div id="orbit-container">
+      <div id="center-glow"></div>
+      <div class="orbit-ring" style="width:160px;height:160px;"></div>
+      <div class="orbit-ring" style="width:300px;height:300px;"></div>
+      <div class="orbit-ring" style="width:460px;height:460px;"></div>
+      <svg id="lines-svg" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;"></svg>
+      <div id="concept-center">
+        <div id="concept-name">—</div>
+        <div id="concept-universal"></div>
+      </div>
+      <div id="nodes-container"></div>
+    </div>
+    <div id="instruction">← sélectionner un concept · cliquer sur une culture →</div>
+  </div>
+
+  <!-- RIGHT -->
+  <div id="right">
+    <div class="right-placeholder" id="rightPlaceholder">
+      <div class="big">∅</div>
+      <p>Choisissez un concept<br>puis cliquez sur une culture<br>pour révéler son portrait</p>
+    </div>
+    <div id="rightContent" style="display:none;"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// STARFIELD
+// ═══════════════════════════════════════════════════════════════
+(function(){
+  const c = document.getElementById('starfield');
+  const ctx = c.getContext('2d');
+  let W, H, stars = [];
+  function resize() {
+    W = c.width = window.innerWidth;
+    H = c.height = window.innerHeight;
+  }
+  function init() {
+    resize();
+    stars = Array.from({length:180}, () => ({
+      x: Math.random()*W, y: Math.random()*H,
+      r: Math.random()*1.2,
+      a: Math.random(),
+      sp: .0005 + Math.random()*.001
+    }));
+  }
+  function draw() {
+    ctx.clearRect(0,0,W,H);
+    stars.forEach(s => {
+      s.a = .3 + .7*(.5 + .5*Math.sin(Date.now()*s.sp));
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(200,169,110,${s.a*0.6})`;
+      ctx.fill();
+    });
+    requestAnimationFrame(draw);
+  }
+  window.addEventListener('resize', () => { resize(); });
+  init(); draw();
+})();
+
+// ═══════════════════════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════════════════════
+
+const CONCEPTS = [
+  { id: 'honneur', name: 'Honneur', en: 'Honour / Face / Pride', color: '#c8a96e' },
+  { id: 'verite', name: 'Vérité directe', en: 'Directness / Frankness', color: '#8a7ac8' },
+  { id: 'temps', name: 'Temps', en: 'Time / Punctuality', color: '#6aaa88' },
+  { id: 'silence', name: 'Silence', en: 'Silence / Ma / Void', color: '#8a9aaa' },
+  { id: 'hospitalite', name: 'Hospitalité', en: 'Hospitality / Welcome', color: '#c87a5a' },
+  { id: 'individu', name: 'Individu', en: 'Self / Individual / Ego', color: '#aa7ac8' },
+  { id: 'nature', name: 'Nature', en: 'Nature / Land / Spirit', color: '#7ab87a' },
+  { id: 'mort', name: 'Mort', en: 'Death / Afterlife / Rite', color: '#7a8ab8' },
+];
+
+// Expression modes: D=direct, I=indirect, R=ritual, S=silent/bodily
+const MODE_COLORS = { D: '#c8a96e', I: '#5a8a7a', R: '#7a5a9a', S: '#8b3a2a' };
+
+const CULTURES = [
+  { id: 'jp', flag: '🇯🇵', name: 'Japon', region: 'Asie de l\'Est' },
+  { id: 'cn', flag: '🇨🇳', name: 'Chine', region: 'Asie de l\'Est' },
+  { id: 'sa', flag: '🇸🇦', name: 'Arabie Saoudite', region: 'Maghreb / Mashreq' },
+  { id: 'ma', flag: '🇲🇦', name: 'Maroc', region: 'Maghreb' },
+  { id: 'us', flag: '🇺🇸', name: 'États-Unis', region: 'Amérique du Nord' },
+  { id: 'fr', flag: '🇫🇷', name: 'France', region: 'Europe occidentale' },
+  { id: 'de', flag: '🇩🇪', name: 'Allemagne', region: 'Europe centrale' },
+  { id: 'br', flag: '🇧🇷', name: 'Brésil', region: 'Amérique latine' },
+  { id: 'ru', flag: '🇷🇺', name: 'Russie', region: 'Europe de l\'Est' },
+  { id: 'in', flag: '🇮🇳', name: 'Inde', region: 'Asie du Sud' },
+  { id: 'ng', flag: '🇳🇬', name: 'Nigeria', region: 'Afrique subsah.' },
+  { id: 'no', flag: '🇳🇴', name: 'Norvège', region: 'Europe du Nord' },
+];
+
+// For each concept × culture: { weight: 0-10, distance: 1-3 (1=proche), mode: D/I/R/S }
+const WEIGHTS = {
+  honneur: {
+    jp: { w:9.5, d:1, mode:'R', local:'面目 (mentsu) / 恥 (haji)', desc:'La face est le concept central de la vie sociale japonaise. La honte (haji) est une émotion régulatrice totale — on ne perd pas la face soi-même, on la fait perdre aux autres ou on la préserve. La franchise directe est perçue comme une violence.', express:[{type:'Gestuel / Rituel',t:'Le silence, l\'inclinaison, le sourire figé signalent un désaccord qu\'on ne verbalisera jamais.'},{type:'Indirect institutionnalisé',t:'"Je dois consulter mes supérieurs" = non catégorique. La réponse positive vague = peut-être probable = peut-être négatif.'},{type:'Séparation des espaces',t:'Ce qui se dit en contexte professionnel (tatemae) est radicalement séparé de ce qu\'on pense réellement (honne).'}], risk:'Un Occidental qui exprime un désaccord direct devant témoins peut provoquer une rupture irréparable sans le savoir. La perte de face publique est une blessure grave.', quote:'Quand un Japonais dit "c\'est difficile", il dit non.', qsrc:'Observation de negociateurs commerciaux, années 1990' },
+    cn: { w:9, d:1, mode:'R', local:'面子 (miànzi) / 里子 (lǐzi)', desc:'Le mianzi est la face sociale, publique, liée au statut et à l\'opinion des autres. Distinct du lizi (face intérieure). Offrir de la face à quelqu\'un est un cadeau ; en prendre est une arme.', express:[{type:'Cadeau de face',t:'Féliciter publiquement, inviter au meilleur restaurant, présenter à des gens importants — tout cela "donne de la face".'},{type:'Critique oblique',t:'On ne critique jamais en public. La critique passe par un intermédiaire de confiance, en privé, avec ménagement.'}], risk:'En Chine des affaires, ne jamais corriger quelqu\'un devant ses pairs. Une humiliation publique crée un ennemi pour la vie.', quote:'Donner de la face coûte peu. En prendre coûte tout.', qsrc:'Proverbe cantonais' },
+    sa: { w:9, d:1, mode:'I', local:'شرف (sharaf) / عرض (ʿirḍ)', desc:'L\'honneur collectif (sharaf) dépasse l\'individu : il concerne la famille, la tribu, le clan. L\'honneur des femmes (ʿirḍ) est particulièrement sensible. Un affront à un membre est un affront au groupe entier.', express:[{type:'Solidarité de groupe',t:'La réponse à une offense implique souvent une réaction collective, pas individuelle.'},{type:'Médiation formelle',t:'Les conflits d\'honneur passent par des médiateurs respectés (wasta), jamais résolus frontalement entre parties.'}], risk:'Un Occidental qui critique le chef devant son équipe dans un contexte arabe crée une dette d\'honneur. Le silence après une offense n\'est pas de l\'acceptation.', quote:'Un homme sans honneur est mort avant de mourir.', qsrc:'Dicton bédouin' },
+    ma: { w:8.5, d:1, mode:'I', local:'شرف / كرامة (karāma)', desc:'La karāma (dignité) est sacrée. Proche du monde arabe, avec une couche berbère (amazigh) où l\'honneur est aussi lié à la parole donnée et à l\'accueil de l\'étranger.', express:[{type:'Parole donnée',t:'Une promesse orale engage plus qu\'un contrat écrit. La briser est une perte d\'honneur.'},{type:'Hospitalité comme face',t:'Refuser de manger chez quelqu\'un est une offense. Accepter et bien manger honore l\'hôte.'}], risk:'Ne jamais refuser une invitation à manger, même symboliquement. Le refus est perçu comme un mépris, pas comme une contrainte d\'agenda.', quote:'', qsrc:'' },
+    us: { w:5, d:3, mode:'D', local:'Pride / Self-respect', desc:'L\'honneur américain est largement individualisé et déconnecté du groupe familial. Il est lié à l\'accomplissement personnel, à la réputation professionnelle et au fair-play. La honte est peu présente comme régulateur social.', express:[{type:'Défense directe',t:'"I\'m proud of my work" — l\'auto-affirmation directe est socialement valorisée, pas perçue comme arrogance.'},{type:'Legal / institutionnel',t:'Les atteintes à l\'honneur (diffamation, slander) passent par les tribunaux, pas par la vengeance ou la médiation.'}], risk:'Un Américain perçoit la politesse indirecte asiatique comme de la dissimulation ou du manque d\'assurance. Il dira ce qu\'il pense comme un compliment, quand c\'est une agression pour l\'autre.', quote:'The best revenge is massive success.', qsrc:'Frank Sinatra / culture pop américaine' },
+    fr: { w:6.5, d:2, mode:'D', local:'Honneur / Fierté', desc:'L\'honneur français est républicain et méritocratique. Il passe par l\'excellence intellectuelle, la dignité personnelle, et un rapport particulier à la parole publique. Le débat contradictoire est une forme de respect.', express:[{type:'Débat comme respect',t:'En France, critiquer une idée frontalement est un signe de prise au sérieux. Le désaccord verbal n\'est pas une offense.'},{type:'Point d\'honneur symbolique',t:'Certaines formules ("vous me faites injure") restent ritualisées. Le duel verbal se substitue au duel physique.'}], risk:'Un Français qui débat âprement d\'une idée peut être perçu comme agressif par un Japonais ou un Américain du Sud, alors qu\'il pense juste "philosopher".', quote:'Je suis de l\'avis de mon adversaire, mais je défends jusqu\'à la mort son droit de l\'exprimer.', qsrc:'Attr. Voltaire (apocryphe mais culturellement vrai)' },
+    de: { w:5.5, d:3, mode:'D', local:'Ehrenhaftigkeit / Würde', desc:'L\'honneur allemand est lié à la fiabilité, à la parole tenue, à la précision et à la qualité du travail. L\'Ehrenhaftigkeit (honorabilité) se mesure au respect des engagements, pas à la réputation sociale.', express:[{type:'Parole = contrat',t:'Si un Allemand dit il sera là à 9h, il sera là à 8h55. Ne pas l\'être est une faute morale.'},{type:'Critique directe valorisée',t:'Le feedback direct, sans précaution rhétorique, est considéré comme du respect professionnel.'}], risk:'', quote:'', qsrc:'' },
+    br: { w:6, d:2, mode:'D', local:'Honra / Respeito', desc:'Au Brésil, l\'honneur mêle héritage ibérique (machismo, honra familiale) et culture de la chaleur relationnelle. Le respeito (respect) est fluide, se gagne par la générosité et la capacité à nouer des liens.', express:[{type:'Corps et chaleur',t:'L\'accolade, l\'épaule, le toucher — le corps parle l\'honneur. Refuser un contact physique est un signal de défiance.'},{type:'Réputation de généreux',t:'Payer la table, offrir des cadeaux, prendre soin des proches — cela construit le capital d\'honneur.'}], risk:'', quote:'', qsrc:'' },
+    ru: { w:7.5, d:1, mode:'S', local:'Честь (chest\') / Гордость', desc:'L\'honneur russe est lié à la stoïcité, à la force silencieuse, et à la loyauté absolue envers le groupe d\'appartenance (famille, nation). Montrer de la faiblesse est une perte de face intérieure.', express:[{type:'Silence comme dignité',t:'Ne pas se plaindre, endurer sans mot dire est une marque de hauteur morale.'},{type:'Toast et rituel',t:'Le toast (toast) est un acte d\'honneur codifié. Refuser de trinquer ou partir avant la fin offense l\'hôte.'}], risk:'Un Occidental qui interprète le stoïcisme russe comme de l\'hostilité fait une erreur fondamentale. Le silence est souvent de la bienveillance contenue.', quote:'', qsrc:'' },
+    in: { w:8.5, d:1, mode:'R', local:'इज़्ज़त (izzat) / मान (mān)', desc:'L\'izzat (honneur familial et de caste) est central. Il est collectif, intergénérationnel. La honte d\'un membre retombe sur toute la famille. L\'honneur se joue aussi dans l\'hospitalité et dans le mariage.', express:[{type:'Indirection rituelle',t:'Le "non" direct est rare et douloureux. On dit "voyons, peut-être" pour signifier une impossibilité irrémédiable.'},{type:'Hiérarchie et déférence',t:'S\'adresser aux aînés avec les bons termes honorifiques est une question d\'honneur, pas de politesse.'}], risk:'', quote:'', qsrc:'' },
+    ng: { w:8, d:1, mode:'D', local:'Ola / Agbara (Yoruba)', desc:'En contexte Yoruba, l\'honneur (ola) est lié au statut, à la générosité et à la parole publique. Le chef qui distribue est respecté. La bravoure verbale et physique est valorisée.', express:[{type:'Parole publique forte',t:'Savoir parler en public, avec force et rythme, est une forme d\'honneur. Le silence du chef serait incompréhensible.'},{type:'Générosité ostentatoire',t:'La fête, le festin, l\'aumône visible bâtissent la réputation d\'un homme d\'honneur.'}], risk:'', quote:'', qsrc:'' },
+    no: { w:3, d:3, mode:'D', local:'Ære / Selvrespekt', desc:'En Scandinavie, l\'honneur est largement désinstitutionnalisé. La culture Jante (Janteloven) valorise l\'égalité plutôt que la gloire personnelle. Se mettre en avant est presque mal vu.', express:[{type:'Discrétion égalitaire',t:'"Tu ne dois pas croire que tu es meilleur que les autres" — la vantardise est une faute sociale.'},{type:'Confiance institutionnelle',t:'L\'honneur passe par le respect des règles, pas par la réputation personnelle.'}], risk:'Un Nordique qui ne se met pas en avant dans une négociation internationale peut être perçu comme sans ambition ou sans projet, alors qu\'il respecte juste la norme d\'égalité.', quote:'Du skal ikke tro at du er noe.', qsrc:'Aksel Sandemose — La Loi de Jante (1933)' },
+  },
+  verite: {
+    jp: { w:3, d:3, mode:'R', local:'本音 vs 建前 (honne / tatemae)', desc:'La vérité directe est subordonnée à l\'harmonie de groupe (wa). La vérité intérieure (honne) reste cachée ; la façade sociale (tatemae) règle les échanges. Dire la vérité qui blesse est asocial.', express:[{type:'Vérité voilée',t:'"C\'est intéressant" peut vouloir dire "je rejette cette idée". Le contexte et l\'intonation disent tout.'},{type:'Silence éloquent',t:'Une absence de réponse est une réponse négative. On n\'impose pas la vérité, on laisse l\'autre la deviner.'}], risk:'Traduction impossible directe. Ce qu\'un Japonais pense de votre proposition, vous ne le saurez jamais clairement lors de la réunion.', quote:'', qsrc:'' },
+    cn: { w:4, d:2, mode:'I', local:'面子 vs 实情 (face vs réalité)', desc:'La vérité est négociée selon le statut et le contexte. Dire une vérité désagréable à un supérieur est socialement inacceptable. On cherche la voie médiane qui préserve toutes les faces.', express:[{type:'Vérité contextualisée',t:'Ce qui est "vrai" dépend de qui est présent. En réunion plénière = tatemae collectif. En tête-à-tête = possibilité de parler vrai.'},{type:'Indirect diplomatique',t:'"Nous avons quelques questions supplémentaires sur ce point" = problème majeur non résolu.'}], risk:'', quote:'', qsrc:'' },
+    sa: { w:6, d:2, mode:'I', local:'الصدق (ṣidq) / الأدب (adab)', desc:'La vérité est valorisée religieusement (ṣidq = sincérité en islam) mais filtrée par l\'adab (décorum). On ne dit pas la vérité si elle blesse ou déshonore. La formule "inshallah" peut exprimer un doute ou une impossibilité.', express:[{type:'Vérité religieuse vs sociale',t:'"Wallahi" (par Dieu) engage profondément. Mais le contexte social peut primer sur la vérité factuelle.'},{type:'Inshallah comme protection',t:'"Inshallah, ce sera fait" protège l\'honneur si ça ne se fait pas — la responsabilité est remise à Dieu.'}], risk:'Un Occidental qui entend "inshallah, c\'est promis" comme une garantie se prépare à une déception.', quote:'', qsrc:'' },
+    ma: { w:5.5, d:2, mode:'I', local:'الصدق / الحشمة', desc:'La vérité est filtrée par la pudeur (ḥaishma) et le respect de la hiérarchie. On ne contredit pas un parent ou un patron directement.', express:[{type:'Détour narratif',t:'La vérité difficile est enveloppée dans un conte, une parabole, une digression, puis effleurée.'}], risk:'', quote:'', qsrc:'' },
+    us: { w:8.5, d:1, mode:'D', local:'Straight talk / Authenticity', desc:'La franchise directe est une valeur cardinale américaine. "Tell it like it is" est un compliment. L\'authenticité est liée à la capacité de dire la vérité, même dure. Le feedback direct est un signe de respect.', express:[{type:'Direct feedback',t:'"Your presentation needs work" dit à un collègue est bienveillant, pas cruel.'},{type:'Sandwich critique',t:'Technique courante : positif → critique → positif. Mais la critique est explicite, jamais noyée.'}], risk:'Un Américain en Asie qui applique son direct talk habituel peut provoquer des crises sans le vouloir.', quote:'The truth will set you free, but first it will make you miserable.', qsrc:'Gloria Steinem' },
+    fr: { w:8, d:1, mode:'D', local:'Franc-parler / Honnêteté intellectuelle', desc:'La culture du débat français valorise le franc-parler intellectuel. Critiquer une idée est du respect. Ménager la vérité par politesse serait de la lâcheté. Mais il y a une distinction entre vérité des idées et vie privée.', express:[{type:'Joute oratoire',t:'Le désaccord verbal, même véhément, fait partie du rapport social normal.'},{type:'Pudeur sur le privé',t:'On débat des idées frontalement mais on ne parle pas de son salaire, de sa vie amoureuse — là, la discrétion s\'impose.'}], risk:'', quote:'', qsrc:'' },
+    de: { w:9, d:1, mode:'D', local:'Ehrlichkeit / Direktheit', desc:'L\'Allemagne a une culture de la directness parmi les plus élevées d\'Europe. Dire explicitement ce qu\'on pense, sans enveloppe rhétorique, est un signe de sérieux et de respect. L\'ambiguïté est suspecte.', express:[{type:'Critique directe valorisée',t:'"Das ist falsch" (c\'est faux) dit sans ménagement est un retour normal en réunion.'},{type:'Pas de small talk mensonger',t:'"How are you?" allemand attend une vraie réponse, pas "fine, thanks".'}], risk:'Un Allemand qui dit "c\'est une mauvaise idée" à un Coréen dans une réunion peut créer une crise diplomatique silencieuse.', quote:'', qsrc:'' },
+    br: { w:6.5, d:2, mode:'D', local:'Sinceridade / Jeitinho', desc:'Le Brésil combine une culture du jeitinho (art de contourner, de trouver une voie créative) avec une chaleur sincère. La vérité difficile est dite mais enveloppée de chaleur affective.', express:[{type:'Vérité avec chaleur',t:'"Olha, não é bem assim..." (écoute, c\'est pas tout à fait ça) — la correction vient avec un sourire et une accolade.'},{type:'Jeitinho',t:'La vérité officielle et la réalité pratique coexistent. On trouve un jeitinho (arrangement) qui satisfait les deux.'}], risk:'', quote:'', qsrc:'' },
+    ru: { w:7, d:2, mode:'D', local:'Правда (pravda) / Истина (istina)', desc:'Le russe a deux mots pour "vérité" : pravda (vérité sociale, juste) et istina (vérité absolue, réelle). La pravda peut primer. La franchise est valorisée entre intimes mais pas entre inconnus ou avec des supérieurs.', express:[{type:'Intime vs public',t:'Entre amis (v krugi), la vérité la plus dure peut être dite. En public, la prudence s\'impose.'},{type:'Litote russe',t:'Understating systématique : "nichego" (rien de spécial) peut décrire quelque chose de très bien.'}], risk:'', quote:'', qsrc:'' },
+    in: { w:4.5, d:2, mode:'I', local:'सत्य (satya) / विनम्रता (vinayatā)', desc:'Satya (vérité) est un concept spirituel central (Gandhi). Mais socialement, la vérité directe qui blesse est évitée au nom de la vinayatā (déférence). Le "non" direct est rare.', express:[{type:'Vérité spirituelle vs sociale',t:'La vérité absolue (philosophique) est sacrée. La vérité qui perturbe l\'harmonie sociale est une violence.'},{type:'Tête hochée ambiguë',t:'Le "head wobble" indien signifie à la fois oui, peut-être, je comprends, et ça dépend.'}], risk:'La réponse positive indienne à une demande impossible est souvent une politesse, pas un engagement. Vérifier toujours avec des questions ouvertes.', quote:'', qsrc:'' },
+    ng: { w:7, d:1, mode:'D', local:'Otitọ (Yoruba) / Verité', desc:'En contexte Yoruba, la vérité est valorisée et peut être dite avec force dans un cadre relationnel de confiance. Le chef dit la vérité à haute voix — c\'est sa prérogative.', express:[{type:'Vérité du chef',t:'Le chef dit la vérité : c\'est son rôle. Ses conseillers peuvent modérer mais pas contredire ouvertement.'},{type:'Proverbe comme vérité',t:'La vérité difficile passe souvent par un proverbe, ce qui permet de la dire sans blesser directement.'}], risk:'', quote:'', qsrc:'' },
+    no: { w:8, d:1, mode:'D', local:'Ærlighet / Janteloven', desc:'La franchise nordique est douce mais directe. On dit ce qu\'on pense, sans drama. Mais la Loi de Jante freine l\'auto-célébration. La vérité est dite à voix égale, sans hiérarchie rhétorique.', express:[{type:'Feedback plat et direct',t:'"Jeg er ikke enig" (je ne suis pas d\'accord) dit sans élever la voix, sans drama — c\'est la norme.'},{type:'Confiance implicite',t:'On s\'attend à ce que les autres disent aussi la vérité. La méfiance est peu ancrée culturellement.'}], risk:'', quote:'', qsrc:'' },
+  },
+  silence: {
+    jp: { w:9, d:1, mode:'S', local:'間 (ma) — l\'intervalle', desc:'Le ma est un concept fondamental : le silence, l\'espace vide, l\'intervalle entre les choses ont autant de sens que les choses elles-mêmes. Un silence en réunion n\'est pas un vide à remplir — c\'est une réponse.', express:[{type:'Silence actif',t:'Après une proposition, 20 secondes de silence = je réfléchis sérieusement. C\'est du respect, pas du désintérêt.'},{type:'Art du vide',t:'En musique, en calligraphie, en architecture : ce qu\'on ne met pas est aussi important que ce qu\'on met.'}], risk:'Un Occidental dans une réunion japonaise qui remplit chaque silence parlera trop. Le silence lui appartient, pas à lui.', quote:'Ce qui n\'est pas dit vaut parfois plus que ce qui est dit.', qsrc:'Concept de ma dans l\'esthétique japonaise' },
+    cn: { w:6, d:2, mode:'I', local:'沉默 (chénmò)', desc:'Le silence est une arme diplomatique en contexte chinois. Un supérieur qui ne répond pas à votre proposition ne l\'a pas oubliée — il vous fait sentir son déplaisir.', express:[{type:'Silence punitif',t:'Ne pas rappeler, ne pas répondre aux messages = signal fort de mécontentement.'},{type:'Silence stratégique',t:'Dans une négociation, celui qui parle en premier après une offre est souvent le perdant.'}], risk:'', quote:'', qsrc:'' },
+    sa: { w:4, d:3, mode:'D', local:'الصمت / الكلام', desc:'Dans les cultures arabes, le silence peut être inconfortable. La parole, le flux verbal, la gestualité sont des signaux de vie et d\'engagement. Un silence prolongé peut être perçu comme de l\'hostilité.', express:[{type:'Parole comme présence',t:'Parler, même pour ne rien dire d\'important, maintient le lien. Le silence crée une distance suspecte.'},{type:'Seuil de l\'intime',t:'Avec des proches, le silence est possible et confortable. Avec des inconnus, il est gênant.'}], risk:'', quote:'', qsrc:'' },
+    us: { w:3, d:3, mode:'D', local:'Silence = discomfort', desc:'La culture américaine est une culture du bruit, du remplissage, du "small talk". Le silence en réunion est souvent perçu comme un problème à résoudre. L\'ambiguïté et le vide verbal génèrent de l\'anxiété.', express:[{type:'Small talk obligatoire',t:'"How are you?" n\'attend pas une réponse réelle — c\'est un signal social qui dit "je suis bienveillant".'},{type:'Remplissage systématique',t:'Les pauses dans une conversation sont rapidement comblées. Celui qui supporte le silence semble dominant ou froid.'}], risk:'', quote:'', qsrc:'' },
+    fr: { w:5, d:2, mode:'D', local:'Silence / Sous-entendu', desc:'La France a une culture du sous-entendu et de l\'ellipse. Ce qui n\'est pas dit peut être chargé de sens — mais le silence pur est moins valorisé qu\'en Asie. Le langage remplace le silence.', express:[{type:'Sous-entendu',t:'"C\'est intéressant" dit d\'un ton plat = je n\'y crois pas du tout.'},{type:'Ironie',t:'L\'ironie française est une forme de silence : on dit le contraire de ce qu\'on pense en comptant sur la complicité.'}], risk:'', quote:'', qsrc:'' },
+    de: { w:4, d:3, mode:'D', local:'Stille / Schweigen', desc:'En Allemagne, le silence est utilisé pour réfléchir, pas pour communiquer. Une pause est une pause de pensée. Le silence social est moins codifié.', express:[{type:'Silence de pensée',t:'Avant de répondre à une question complexe, un Allemand peut se taire 5 à 10 secondes — c\'est du sérieux.'},{type:'Pas de small talk',t:'L\'absence de small talk n\'est pas de la froideur — c\'est l\'absence d\'intérêt pour les échanges superficiels.'}], risk:'', quote:'', qsrc:'' },
+    no: { w:7, d:1, mode:'S', local:'Stillhet / Ro', desc:'Le silence scandinave (ro = calme, tranquillité) est une valeur positive. La nature, le fjord, la solitude sont des ressources. Le silence entre deux personnes peut être confortable, signe de confiance.', express:[{type:'Silence confortable',t:'Deux Norvégiens peuvent partager un moment sans parler et c\'est agréable, pas gênant.'},{type:'Nature comme espace du silence',t:'La retraite en nature (friluftsliv) inclut la recherche active du silence — une forme de santé mentale.'}], risk:'', quote:'', qsrc:'' },
+    ru: { w:6, d:2, mode:'S', local:'Молчание (molchanie)', desc:'Le silence russe est ambivalent. Entre intimes, il peut être confortable. En public, il est souvent stratégique. Les Russes parlent peu aux inconnus — ce n\'est pas de la froideur, c\'est de la prudence.', express:[{type:'Pas de sourire pour rien',t:'Sourire à un inconnu dans la rue est bizarre. Ce n\'est pas de l\'hostilité — c\'est que le sourire a une valeur non-inflationniste.'},{type:'Profondeur dans l\'intime',t:'Une fois qu\'un Russe vous considère comme ami, la parole devient dense, profonde, et le silence aussi.'}], risk:'', quote:'', qsrc:'' },
+    br: { w:2, d:3, mode:'D', local:'Barulho / Agito', desc:'Le Brésil valorise le bruit, la vie, l\'agitation. Le silence est souvent associé à la mort ou à la tristesse. La conversation bruyante, les rires, la musique sont des signes de santé sociale.', express:[{type:'Bruit comme vie',t:'Une maison silencieuse est une maison triste. La fête, le volume, l\'agitation sont des valeurs positives.'},{type:'Couper la parole',t:'Couper la parole n\'est pas impoli — c\'est un signe d\'enthousiasme et d\'engagement.'}], risk:'', quote:'', qsrc:'' },
+    in: { w:6.5, d:2, mode:'R', local:'मौन (mauna)', desc:'Le mauna (silence volontaire) est une pratique spirituelle valorisée. Dans la vie quotidienne, le silence peut signaler le respect ou la déférence. Mais dans la famille élargie, le bruit est normal.', express:[{type:'Silence spirituel',t:'Le jeûne de parole (mauna) est une pratique ascétique. Gandhi l\'utilisait régulièrement.'},{type:'Silence de déférence',t:'Un jeune devant ses aînés peut se taire par respect. Ce n\'est pas de la passivité.'}], risk:'', quote:'', qsrc:'' },
+    ng: { w:3, d:3, mode:'D', local:'', desc:'La culture Yoruba est orale et sonore. La parole, le chant, le rythme sont centraux. Le silence est peu valorisé en lui-même.', express:[{type:'Parole comme tissu social',t:'La communauté se tisse par la parole, la discussion, la narration collective.'},{type:'Proverbe oral',t:'La sagesse s\'exprime et se transmet par la parole, pas par l\'écriture ou le silence.'}], risk:'', quote:'', qsrc:'' },
+    ma: { w:4.5, d:2, mode:'I', local:'الصمت / الكتمان', desc:'Au Maroc, le silence peut être une forme de discrétion (katman = garder le secret). On ne dit pas tout, on protège l\'intime.', express:[{type:'Discrétion',t:'Ce qui se passe dans la maison reste dans la maison. Le silence sur le privé est une valeur.'},{type:'Espace du souk',t:'Dans l\'espace public, le bruit, la négociation, la voix — le silence passe inaperçu.'}], risk:'', quote:'', qsrc:'' },
+  },
+  temps: {
+    jp: { w:9.5, d:1, mode:'R', local:'時間厳守 (jikangemori)', desc:'La ponctualité japonaise est légendaire et réelle. Arriver à l\'heure est la base ; arriver en avance est du respect. Les trains ont des excuses officielles s\'ils ont plus de 60 secondes de retard.', express:[{type:'Temps comme respect',t:'Faire attendre quelqu\'un = lui voler du temps = manque de respect profond.'},{type:'Densité du programme',t:'Les agendas sont structurés à la minute. L\'improvisation temporelle est perturbatrice.'}], risk:'Si vous avez 5 minutes de retard à une réunion d\'affaires japonaise, le tort est déjà fait. Prévenez toujours à l\'avance.', quote:'', qsrc:'' },
+    cn: { w:7, d:2, mode:'I', local:'时间 / 面子', desc:'La ponctualité est importante dans un contexte professionnel, mais la flexibilité des rangs compte. Un supérieur peut se permettre d\'arriver après ses subordonnés — c\'est de la hiérarchie, pas de l\'impolitesse.', express:[{type:'Temps hiérarchique',t:'Le chef arrive quand il arrive. Les autres attendent. C\'est l\'ordre normal.'},{type:'Temps cyclique',t:'La vision du temps en Chine est davantage cyclique qu\'occidentale linéaire.'}], risk:'', quote:'', qsrc:'' },
+    sa: { w:4, d:3, mode:'I', local:'وقت (waqt) / إن شاء الله', desc:'Le temps arabe est souvent décrit comme polychrone : plusieurs choses se font simultanément, les conversations s\'interrompent, les agendas sont flexibles. "Bukra" (demain) est un temps élastique.', express:[{type:'Temps relationnel',t:'Si un ami arrive pendant une réunion, on interrompt la réunion pour l\'accueillir. La relation prime sur l\'agenda.'},{type:'Inshallah et bukra',t:'"Demain" peut vouloir dire dans quelques jours. C\'est une indication, pas un engagement.'}], risk:'Un Occidental qui arrive à l\'heure à un rendez-vous arabe risque d\'attendre longtemps. Ou d\'être le seul présent.', quote:'', qsrc:'' },
+    ma: { w:4, d:3, mode:'I', local:'الوقت / غداً', desc:'Similaire au monde arabe mais avec une nuance berbère : dans les communautés rurales, le temps est dicté par la nature et les récoltes, pas par les horloges.', express:[{type:'Temps naturel',t:'Le soleil, la prière, les saisons structurent le temps. L\'horloge vient en second.'},{type:'Mañana berbère',t:'"Ghda" (demain) : une intention, une direction, pas une deadline.'}], risk:'', quote:'', qsrc:'' },
+    us: { w:8, d:1, mode:'D', local:'Time is money (Benjamin Franklin)', desc:'La formule de Franklin est une réalité culturelle. Le temps est une ressource économique. Le retard est un vol. L\'efficacité temporelle est une vertu morale.', express:[{type:'Meeting agenda strict',t:'Les réunions ont un début, une fin, un ordre du jour. Déborder est mal vu.'},{type:'Multitasking',t:'Faire plusieurs choses en même temps est valorisé — signe de productivité.'}], risk:'', quote:'Time is money.', qsrc:'Benjamin Franklin, 1748' },
+    fr: { w:6.5, d:2, mode:'D', local:'Temps / Ponctualité relative', desc:'La France a une ponctualité relativisée — 10 minutes de retard social sont acceptables, voire attendues. Mais dans le monde professionnel, les codes se rapprochent des standards nord-européens.', express:[{type:'Quart d\'heure de politesse',t:'Arriver exactement à l\'heure à un dîner peut gêner l\'hôte qui n\'est pas prêt. 15 min de retard = ponctualité réelle.'},{type:'Temps du débat',t:'Une réunion française peut durer longtemps si le débat est riche. L\'heure de fin est indicative.'}], risk:'', quote:'', qsrc:'' },
+    de: { w:9, d:1, mode:'D', local:'Pünktlichkeit (ponctualité)', desc:'La ponctualité allemande est une valeur morale, pas juste une norme pratique. Arriver en retard sans excuse grave est une faute de caractère. Les plans doivent être respectés.', express:[{type:'Planification longue',t:'Les vacances d\'été se planifient en novembre. L\'improvisation est inefficace.'},{type:'Monochrone absolu',t:'Une chose à la fois. Les interruptions sont perturbantes. L\'agenda est un contrat.'}], risk:'', quote:'', qsrc:'' },
+    br: { w:3.5, d:3, mode:'D', local:'Tempo / Jeitinho temporal', desc:'Le Brésil est polychrone. Le retard est fréquent et accepté. La relation prime sur l\'agenda. Une soirée peut commencer 2 heures après l\'heure prévue — c\'est normal.', express:[{type:'Temps affectif',t:'On arrive quand on est prêt, quand on a fini la conversation précédente. La rigidité temporelle est froide.'},{type:'Improvisation valorisée',t:'Le jeitinho s\'applique aussi au temps : on trouve toujours un arrangement.'}], risk:'', quote:'', qsrc:'' },
+    ru: { w:6, d:2, mode:'S', local:'Время / Авось', desc:'Le temps russe est ambivalent : l\'avos\' (peut-être bien) exprime une forme de fatalisme détendu. Dans le monde soviétique, les plans changeaient — l\'adaptabilité était une survie.', express:[{type:'Fatalisme temporel',t:'"Ничего" (ça ira) face aux retards. On s\'adapte.'},{type:'Ponctualité de prestige',t:'Faire attendre les autres peut être un signe de pouvoir. Le chef arrive quand il peut.'}], risk:'', quote:'', qsrc:'' },
+    in: { w:4.5, d:3, mode:'I', local:'Indian Standard Time (IST + 30min)', desc:'L\'IST est une blague locale qui cache une réalité : le temps indien est relationnel et hiérarchique. Les événements commencent quand les personnes importantes arrivent.', express:[{type:'Temps de l\'événement',t:'Un mariage "à 18h" commencera à 20h30. Ce n\'est pas du retard — c\'est quand il doit commencer.'},{type:'Hiérarchie temporelle',t:'Le VIP arrive en dernier. C\'est lui qui donne le signal du début.'}], risk:'', quote:'', qsrc:'' },
+    ng: { w:3, d:3, mode:'D', local:'African Time', desc:'"African time" est une expression connue et parfois revendiquée. Le temps est social, organique. Ce qui compte, c\'est que l\'événement ait lieu, pas qu\'il commence à l\'heure.', express:[{type:'Temps communautaire',t:'L\'événement commence quand la communauté est réunie, pas quand l\'horloge dit.'},{type:'Urgence sélective',t:'Le deuil, la crise, l\'urgence vraie mobilisent immédiatement. Le reste... quand c\'est possible.'}], risk:'', quote:'', qsrc:'' },
+    no: { w:9, d:1, mode:'D', local:'Punktlighet', desc:'La ponctualité nordique est proche de l\'allemande. Le respect du temps de l\'autre est une marque d\'égalité : ni vous ni moi ne sommes plus importants que l\'autre, donc je ne vous fais pas attendre.', express:[{type:'Egalité temporelle',t:'Personne n\'a le droit de faire attendre l\'autre — c\'est une valeur égalitaire, pas seulement pratique.'},{type:'Agenda respecté',t:'Si on dit 13h, c\'est 13h. Même pour les amis.'}], risk:'', quote:'', qsrc:'' },
+  },
+  hospitalite: {
+    jp: { w:8, d:1, mode:'R', local:'おもてなし (omotenashi)', desc:'L\'omotenashi est un art de l\'accueil total, anticipatoire, qui devine les besoins avant qu\'ils soient exprimés. C\'est une forme d\'effacement de soi au service de l\'autre.', express:[{type:'Anticipation totale',t:'On ne demande pas si vous voulez du thé — il est là, à la bonne température, au bon moment.'},{type:'Pas d\'attente en retour',t:'L\'omotenashi ne crée pas de dette : l\'hôte ne s\'attend à rien en échange. C\'est un don pur.'}], risk:'', quote:'', qsrc:'' },
+    sa: { w:9.5, d:1, mode:'R', local:'الكرم (karam) / الضيافة', desc:'L\'hospitalité (ḍiyāfa) est un pilier identitaire de la culture arabe. Refuser d\'accueillir est une honte. Le voyageur de passage devient un hôte sacré pendant 3 jours. L\'espace se transforme pour lui.', express:[{type:'Le café et la cardamome',t:'Le café (qahwa) avec cardamome offert en premier — c\'est le signal de l\'accueil. En refuser est une offense.'},{type:'Trois jours sacré',t:'Selon la coutume bédouine, un hôte est sous la protection de l\'hôte pendant 3 jours — même un ennemi.'}], risk:'', quote:'L\'hôte est roi dans la maison de son hôte.', qsrc:'Proverbe arabe' },
+    ma: { w:9, d:1, mode:'R', local:'الكرم / أتاي', desc:'L\'hospitalité marocaine est ritualisée : le thé à la menthe (atay) est le premier geste d\'accueil. Refuser ce thé est inconvenant. On sert, on ressert, et refuser à la troisième fois est possible.', express:[{type:'Atay : rituel complet',t:'Le thé à trois versets (force, amour, mort selon la tradition) est un rituel social total.'},{type:'Nourrir l\'autre',t:'L\'hospitalité se mesure à la quantité de nourriture. Trop est une marque de générosité, pas de gaspillage.'}], risk:'', quote:'', qsrc:'' },
+    us: { w:5, d:3, mode:'D', local:'Hospitality / Open door policy', desc:'L\'hospitalité américaine est ouverte, chaleureuse, mais moins profonde. "Come over anytime!" est souvent une formule de politesse, pas une invitation réelle. La frontière maison / espace public est nette.', express:[{type:'Hospitalité de surface',t:'"My home is your home" dit par un Américain ne signifie pas qu\'il vous attend demain.'},{type:'Barbecue et potluck',t:'L\'hospitalité américaine est souvent collective et décontractée — chacun apporte quelque chose.'}], risk:'', quote:'', qsrc:'' },
+    fr: { w:6, d:2, mode:'D', local:'Hospitalité / Réception', desc:'L\'hospitalité française est sélective et culinaire. On n\'invite pas facilement chez soi, mais quand on le fait, c\'est un événement soigné. Le repas est la forme d\'hospitalité canonique.', express:[{type:'Repas comme hospitalité totale',t:'Inviter à dîner est un acte intime et préparé. La qualité du repas dit l\'estime qu\'on porte à ses invités.'},{type:'Espace privé protégé',t:'La maison française est moins accessible que la maison américaine ou arabe.'}], risk:'', quote:'', qsrc:'' },
+    de: { w:5, d:2, mode:'D', local:'Gastfreundschaft', desc:'L\'hospitalité allemande est sincère mais formelle. On prévient longtemps à l\'avance, on planifie. L\'improvisation de l\'invitation de dernière minute est rare et peut désorganiser l\'hôte.', express:[{type:'Planification de l\'hospitalité',t:'Une invitation allemande est précise : le jour, l\'heure, le nombre de personnes. L\'improvisation perturbe.'},{type:'Précision culinaire',t:'L\'hôte allemand sera soigneux, précis, attentionné dans ce qu\'il avait prévu.'}], risk:'', quote:'', qsrc:'' },
+    br: { w:8.5, d:1, mode:'D', local:'Hospitalidade / Acolhimento', desc:'L\'hospitalité brésilienne est spontanée, joyeuse et corporelle. La porte est toujours ouverte. On peut débarquer à n\'importe quelle heure. La table s\'agrandit toujours pour un de plus.', express:[{type:'Porte toujours ouverte',t:'"Chega junto!" (viens !) — l\'invitation est permanente et sincère.'},{type:'Corps dans l\'espace',t:'L\'accolade, le bisou, le contact physique — l\'accueil est corporel avant d\'être verbal.'}], risk:'', quote:'', qsrc:'' },
+    ru: { w:7.5, d:1, mode:'R', local:'Гостеприимство (gostepriimstvo)', desc:'L\'hospitalité russe est intense et obligatoire entre proches. On nourrit, on abreuve, on ne laisse pas l\'hôte repartir les mains vides. Refuser à boire est souvent une offense.', express:[{type:'Table toujours garnie',t:'Une table russe disparaît sous la nourriture. C\'est une performance de générosité.'},{type:'Ne pas repartir à jeun',t:'L\'hôte insistera. Plusieurs fois. L\'invité doit accepter au moins symboliquement.'}], risk:'', quote:'', qsrc:'' },
+    in: { w:8.5, d:1, mode:'R', local:'अतिथि देवो भव (atithi devo bhava)', desc:'"L\'hôte est Dieu" — le principe védique est encore vivant. L\'hôte est traité comme une divinité qui honore la maison par sa présence. Sa satisfaction est un devoir sacré.', express:[{type:'Atithi = divinité',t:'L\'invité reçoit la meilleure nourriture, la meilleure chambre, les meilleurs soins — sans considération du coût.'},{type:'Insistance récurrente',t:'"Mange encore" répété 5 fois n\'est pas de la pression — c\'est l\'expression de l\'amour.'}], risk:'', quote:'अतिथि देवो भव', qsrc:'Taittirīya Upanishad' },
+    ng: { w:8, d:1, mode:'D', local:'Ìgba àlejò (Yoruba)', desc:'L\'hospitalité Yoruba est généreuse et collective. L\'étranger de passage est nourri avant de parler. La communauté prend soin de lui.', express:[{type:'Nourriture avant parole',t:'On nourrit le visiteur avant de demander pourquoi il vient. Ses besoins primaires d\'abord.'},{type:'Hospitalité communautaire',t:'Ce n\'est pas l\'individu qui accueille, c\'est la communauté. Chacun contribue.'}], risk:'', quote:'', qsrc:'' },
+    cn: { w:7, d:2, mode:'R', local:'待客之道 (dài kè zhī dào)', desc:'L\'art de recevoir les invités est codifié. Le banquet d\'affaires est essentiel : on mange, on boit, on tisse des liens (guanxi) avant de parler affaires.', express:[{type:'Banquet comme préalable',t:'On ne parle pas affaires au premier repas. On construit la relation, la confiance.'},{type:'Toasts hiérarchiques',t:'Les toasts (ganbei) respectent la hiérarchie. L\'hôte remplit les verres, l\'invité boit.'}], risk:'', quote:'', qsrc:'' },
+    no: { w:5.5, d:2, mode:'D', local:'Gjestfrihet', desc:'L\'hospitalité nordique est sincère mais discrète. On est bien accueilli, chaleureusement, mais sans les démonstrations de la culture méditerranéenne ou arabe. La maison est propre et ordonnée pour vous.', express:[{type:'Qualité plutôt que quantité',t:'Un dîner norvégien sera préparé avec soin. Moins de plats mais meilleurs.'},{type:'Respect de l\'espace',t:'L\'hôte veillera à ce que vous soyez à l\'aise sans vous envahir.'}], risk:'', quote:'', qsrc:'' },
+  },
+  individu: {
+    jp: { w:2, d:3, mode:'S', local:'集団 (shūdan) — le collectif', desc:'En japonais, le pronom "je" (watashi) est évité autant que possible. On se définit par son rôle dans le groupe : membre de telle entreprise, fils de telle famille. L\'individu comme entité autonome est secondaire.', express:[{type:'Identité de rôle',t:'"Je suis Honda de chez Toyota" — le nom de l\'entreprise avant le prénom.'},{type:'Consensus avant décision',t:'Aucune décision importante ne se prend seul. Le nemawashi (consultation préalable) est obligatoire.'}], risk:'', quote:'Le clou qui dépasse sera enfoncé.', qsrc:'Proverbe japonais' },
+    us: { w:9.5, d:1, mode:'D', local:'The Self / Self-made man', desc:'L\'individualisme américain est constitutionnel et mythologique. Le "self-made man" est le héros culturel. Chacun est le seul responsable de son succès ou de son échec.', express:[{type:'I statement',t:'"I think, I want, I believe" — l\'expression à la première personne est valorisée.'},{type:'Personal brand',t:'Se vendre, se marketer soi-même est une compétence sociale valorisée, pas de l\'arrogance.'}], risk:'', quote:'God helps those who help themselves.', qsrc:'Benjamin Franklin, Poor Richard\'s Almanack' },
+    fr: { w:7.5, d:1, mode:'D', local:'Individu / Sujet républicain', desc:'L\'individu français est un sujet émancipé, héritier des Lumières. L\'État protège l\'individu, mais l\'individu a des devoirs envers le collectif. Tension permanente entre individualisme et solidarité.', express:[{type:'Liberté de conscience',t:'L\'individu a le droit absolu à ses opinions, même contre l\'État, contre l\'Église, contre la famille.'},{type:'Laïcité',t:'La sphère privée de croyance est absolue ; la sphère publique efface les appartenances.'}], risk:'', quote:'Je pense donc je suis.', qsrc:'Descartes, Discours de la méthode' },
+    cn: { w:3.5, d:3, mode:'I', local:'集体主义 (jítǐzhǔyì)', desc:'Le collectivisme chinois traditionnel (confucéen) subordonne l\'individu à la famille, puis à l\'État. L\'harmonie du groupe prime. Le changement récent d\'urbanisation crée des tensions.', express:[{type:'Famille comme unité',t:'La décision d\'un fils peut impliquer ses parents, ses grands-parents. L\'individu décide rarement seul.'},{type:'Harmonie comme valeur',t:'Perturber l\'harmonie du groupe pour s\'affirmer individuellement est une faute.'}], risk:'', quote:'', qsrc:'' },
+    in: { w:4, d:2, mode:'R', local:'आत्मन् (ātman) / समाज (samāj)', desc:'Le paradoxe indien : l\'atman (âme individuelle) est central spirituellement — mais socialement, l\'individu est défini par sa famille, sa caste, son rôle cosmique. Les deux coexistent.', express:[{type:'Chemin spirituel individuel',t:'La voie de la libération (moksha) est personnelle et solitaire.'},{type:'Rôle social prescrit',t:'Mais le mariage, la carrière, les rituels — c\'est la famille qui décide.'}], risk:'', quote:'', qsrc:'' },
+    no: { w:8, d:1, mode:'D', local:'Individ / Frihet', desc:'L\'individualisme nordique est fort mais équilibré par la solidarité sociale. Chacun est libre dans sa sphère privée — mais on contribue au collectif via l\'État-providence.', express:[{type:'Liberté dans l\'espace privé',t:'Ce que vous faites chez vous ne regarde personne. La tolérance est maximale.'},{type:'Solidarité fiscale',t:'On contribue massivement à l\'impôt car le collectif protège l\'individu.'}], risk:'', quote:'', qsrc:'' },
+    sa: { w:4, d:3, mode:'I', local:'العائلة / القبيلة', desc:'L\'individu se définit d\'abord par sa tribu (qabīla) et sa famille. Le nom du père, du grand-père, de la tribu précède le prénom. L\'individu seul est une abstraction peu pertinente.', express:[{type:'Identité généalogique',t:'"Ibn..." (fils de...) — la filiation définit l\'individu dans l\'espace public.'},{type:'Décision collective',t:'Un mariage, un investissement important — c\'est un projet familial, pas individuel.'}], risk:'', quote:'', qsrc:'' },
+    de: { w:7, d:2, mode:'D', local:'Individuum / Privatheit', desc:'L\'individu allemand revendique son espace privé (Privatheit) avec force. La sphère publique et la sphère privée sont nettement séparées. Mais l\'individu a des devoirs clairs envers la communauté.', express:[{type:'Privatheit protégée',t:'La vie privée est absolument protégée. On ne parle pas de son salaire, de sa religion, de sa vie amoureuse.'},{type:'Rechsstaat',t:'Les droits individuels sont garantis par la loi — l\'État est au service de l\'individu.'}], risk:'', quote:'', qsrc:'' },
+    br: { w:6.5, d:2, mode:'D', local:'Individualidade / Communidade', desc:'Le Brésil oscille entre un fort sens communautaire (famille, voisinage, équipe de foot) et un individualisme expressif. L\'individu brésilien existe pleinement — mais au sein de son réseau.', express:[{type:'Identité relationnelle',t:'Tu es qui tu connais. Le réseau personnel définit ton identité sociale.'},{type:'Expressivité individuelle',t:'Le carnaval, la danse, le corps — l\'expression individuelle est célébrée dans le collectif.'}], risk:'', quote:'', qsrc:'' },
+    ru: { w:5, d:2, mode:'S', local:'Личность (lichnost\') / Коллектив', desc:'L\'identité russe oscille entre un fort sentiment individuel (lichnost\', personnalité) et une allégeance au collectif (nation, groupe). Le "je" russe est intense mais s\'efface devant "nous" national.', express:[{type:'Âme russe',t:'L\'idée de dushà (âme) est profondément individuelle, mystérieuse et intime.'},{type:'Kollektiv soviétique',t:'L\'héritage soviétique a valorisé le collectif sur l\'individu. La trace reste.'}], risk:'', quote:'', qsrc:'' },
+    ma: { w:4.5, d:3, mode:'I', local:'الأسرة / القبيلة', desc:'La famille (usra) et la tribu définissent l\'identité sociale. Le mariage, la carrière, le nom — décisions familiales. L\'individu existe dans ses relations.', express:[{type:'Nom de la famille',t:'La famille élargie (ʿā\'ila) est l\'unité de base. Ses décisions priment.'},{type:'Respect des aînés',t:'L\'individu ne parle pas avant les aînés, ne décide pas sans eux.'}], risk:'', quote:'', qsrc:'' },
+    ng: { w:5, d:2, mode:'D', local:'Ẹni (Yoruba) / Ubuntu africain', desc:'L\'individu yoruba existe dans sa communauté. "Ubuntu" (je suis parce que nous sommes) exprime cette interdépendance fondamentale. Mais l\'individu brillant est valorisé — chef, savant, guerrier.', express:[{type:'Excellence individuelle valorisée',t:'Le chief, le savant, le riche — leur excellence honore la communauté entière.'},{type:'Ubuntu',t:'Mais l\'excellence sert le groupe, pas elle-même. Accumuler pour soi seul est mal vu.'}], risk:'', quote:'Ubuntu: Umuntu ngumuntu ngabantu', qsrc:'Proverbe zoulou — "Une personne est une personne grâce aux autres"' },
+  },
+};
+
+// ═══════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════
+let selectedConcept = null;
+let selectedCulture = null;
+
+// ═══════════════════════════════════════════════════════════════
+// INIT CONCEPTS
+// ═══════════════════════════════════════════════════════════════
+function initConcepts() {
+  const el = document.getElementById('conceptList');
+  el.innerHTML = CONCEPTS.map(c => `
+    <div class="concept-btn" data-id="${c.id}" onclick="selectConcept('${c.id}')">
+      <div class="concept-dot" style="background:${c.color}"></div>
+      ${c.name}
+    </div>`).join('');
+}
+
+function selectConcept(id) {
+  selectedConcept = id;
+  selectedCulture = null;
+  document.querySelectorAll('.concept-btn').forEach(b => b.classList.toggle('active', b.dataset.id === id));
+  const c = CONCEPTS.find(x => x.id === id);
+  document.getElementById('concept-name').textContent = c.name;
+  document.getElementById('concept-universal').textContent = c.en;
+  document.getElementById('center-glow').style.cssText = `width:80px;height:80px;background:radial-gradient(circle,${c.color}33 0%,transparent 70%);animation:pulse-glow 3s ease-in-out infinite;`;
+  renderOrbit(id);
+  document.getElementById('rightPlaceholder').style.display = 'flex';
+  document.getElementById('rightContent').style.display = 'none';
+}
+
+// ═══════════════════════════════════════════════════════════════
+// RENDER ORBIT
+// ═══════════════════════════════════════════════════════════════
+function renderOrbit(conceptId) {
+  const container = document.getElementById('nodes-container');
+  const svg = document.getElementById('lines-svg');
+  const weights = WEIGHTS[conceptId] || {};
+  const cx = 280, cy = 280; // center of 560×560
+
+  const radii = [80, 150, 230];
+  const cultures = CULTURES.filter(c => weights[c.id]);
+  const n = cultures.length;
+
+  container.innerHTML = '';
+  svg.innerHTML = '';
+
+  cultures.forEach((cult, i) => {
+    const d = weights[cult.id];
+    const r = radii[d.d - 1];
+    const angle = (2 * Math.PI * i / n) - Math.PI / 2;
+    const x = cx + r * Math.cos(angle);
+    const y = cy + r * Math.sin(angle);
+    const size = 20 + d.w * 3.5;
+    const modeColor = MODE_COLORS[d.mode] || '#888';
+
+    // Line
+    const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1', cx); line.setAttribute('y1', cy);
+    line.setAttribute('x2', x); line.setAttribute('y2', y);
+    line.setAttribute('stroke', modeColor);
+    line.setAttribute('stroke-width', '1');
+    line.setAttribute('opacity', '0.3');
+    svg.appendChild(line);
+
+    // Node
+    const node = document.createElement('div');
+    node.className = 'culture-node';
+    node.dataset.id = cult.id;
+    node.style.left = x + 'px';
+    node.style.top = y + 'px';
+    node.style.animationDelay = (-i * 0.6) + 's';
+
+    // label position
+    const labelOffsetX = Math.cos(angle) * (size/2 + 8);
+    const labelOffsetY = Math.sin(angle) * (size/2 + 8);
+    const labelAnchor = Math.cos(angle) > 0.3 ? 'left' : Math.cos(angle) < -0.3 ? 'right' : 'center';
+
+    node.innerHTML = `
+      <div class="c-orb" style="width:${size}px;height:${size}px;background:${modeColor}22;border:1.5px solid ${modeColor}66;box-shadow:0 0 ${size/2}px ${modeColor}22;">
+        <span style="font-size:${size*0.42}px;line-height:1">${cult.flag}</span>
+      </div>
+      <div class="c-label" style="
+        ${labelAnchor==='left' ? 'left:'+(size/2+4)+'px;' : ''}
+        ${labelAnchor==='right' ? 'right:'+(size/2+4)+'px;' : ''}
+        ${labelAnchor==='center' ? 'left:50%;transform:translateX(-50%);' : ''}
+        ${Math.sin(angle) > 0 ? 'top:'+(size/2+4)+'px;' : 'bottom:'+(size/2+4)+'px;'}
+      ">${cult.name}</div>`;
+
+    node.onclick = () => openFiche(cult.id, conceptId);
+    container.appendChild(node);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// OPEN FICHE
+// ═══════════════════════════════════════════════════════════════
+function openFiche(cultId, conceptId) {
+  if (!conceptId) return;
+  selectedCulture = cultId;
+
+  document.querySelectorAll('.culture-node').forEach(n => n.classList.toggle('active', n.dataset.id === cultId));
+
+  const cult = CULTURES.find(c => c.id === cultId);
+  const concept = CONCEPTS.find(c => c.id === conceptId);
+  const d = WEIGHTS[conceptId][cultId];
+  if (!d) return;
+
+  document.getElementById('rightPlaceholder').style.display = 'none';
+  const rc = document.getElementById('rightContent');
+  rc.style.display = 'block';
+
+  // Build friction comparison for other cultures
+  const allWeights = WEIGHTS[conceptId];
+  const frictionRows = Object.entries(allWeights)
+    .filter(([id]) => id !== cultId)
+    .sort((a,b) => Math.abs(b[1].w - d.w) - Math.abs(a[1].w - d.w))
+    .slice(0, 6)
+    .map(([id, wd]) => {
+      const oc = CULTURES.find(c => c.id === id);
+      const diff = Math.abs(d.w - wd.w);
+      const friction = Math.min(10, diff);
+      const barColor = friction > 6 ? '#8b3a2a' : friction > 3 ? '#c8a96e' : '#5a8a7a';
+      return `<div class="friction-row">
+        <span class="friction-culture">${oc.flag} ${oc.name}</span>
+        <div class="friction-bar-wrap"><div class="friction-bar" style="width:${friction*10}%;background:${barColor}"></div></div>
+        <span class="friction-label">${friction > 6 ? 'fort' : friction > 3 ? 'modéré' : 'faible'}</span>
+      </div>`;
+    }).join('');
+
+  const modeLabels = { D:'Direct / explicite', I:'Indirect / implicite', R:'Rituel / codé', S:'Silencieux / corporel' };
+
+  const expressCards = (d.express||[]).map(e => `
+    <div class="expression-card">
+      <div class="expression-type">${e.type}</div>
+      <div class="expression-text">${e.t}</div>
+    </div>`).join('');
+
+  const quoteHtml = d.quote ? `
+    <div class="quote-block">
+      "${d.quote}"
+      ${d.qsrc ? `<div class="quote-source">— ${d.qsrc}</div>` : ''}
+    </div>` : '';
+
+  const riskHtml = d.risk ? `
+    <div class="risk-block">
+      <div class="risk-title">⚠ Zone de friction interculturelle</div>
+      <div class="risk-text">${d.risk}</div>
+    </div>` : '';
+
+  const localHtml = d.local ? `<div style="font-size:13px;font-style:italic;color:var(--gold);margin-top:2px;font-family:var(--serif);">${d.local}</div>` : '';
+
+  rc.innerHTML = `<div class="fiche fade-in">
+
+    <div class="culture-header">
+      <div class="culture-flag-big">${cult.flag}</div>
+      <div>
+        <div class="culture-title">${cult.name}</div>
+        <div class="culture-region">${cult.region}</div>
+        ${localHtml}
+      </div>
+    </div>
+
+    <div class="weight-block">
+      <div class="weight-block-title">Poids du concept</div>
+      <div class="weight-concept-name">${concept.name}</div>
+      <div class="weight-gauge-wrap">
+        <div class="weight-gauge-fill" style="width:${d.w*10}%;background:${MODE_COLORS[d.mode]};"></div>
+      </div>
+      <div class="weight-num"><span>absent</span><span style="color:var(--gold)">${d.w}/10</span><span>central</span></div>
+    </div>
+
+    <div style="font-size:9px;font-family:var(--mono);letter-spacing:.16em;text-transform:uppercase;color:rgba(245,240,232,0.3);margin-bottom:6px;">Mode d'expression</div>
+    <div style="display:inline-block;padding:4px 10px;border-radius:2px;background:${MODE_COLORS[d.mode]}22;border:1px solid ${MODE_COLORS[d.mode]}44;color:${MODE_COLORS[d.mode]};font-family:var(--mono);font-size:11px;margin-bottom:16px;">${modeLabels[d.mode]}</div>
+
+    <div style="font-size:9px;font-family:var(--mono);letter-spacing:.16em;text-transform:uppercase;color:rgba(245,240,232,0.3);margin-bottom:8px;">Portrait culturel</div>
+    <div style="font-size:14px;line-height:1.75;color:rgba(245,240,232,0.8);margin-bottom:16px;font-style:italic;">${d.desc}</div>
+
+    ${quoteHtml}
+
+    ${expressCards ? `
+    <div style="font-size:9px;font-family:var(--mono);letter-spacing:.16em;text-transform:uppercase;color:rgba(245,240,232,0.3);margin-bottom:8px;margin-top:4px;">Formes d'expression</div>
+    <div class="expression-list">${expressCards}</div>` : ''}
+
+    ${riskHtml}
+
+    ${frictionRows ? `
+    <div class="friction-block">
+      <div style="font-size:9px;font-family:var(--mono);letter-spacing:.16em;text-transform:uppercase;color:rgba(245,240,232,0.3);margin-bottom:8px;">Friction avec d'autres cultures</div>
+      ${frictionRows}
+    </div>` : ''}
+
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════════════════════════
+initConcepts();
+// Auto-select first concept
+selectConcept('honneur');
+</script>
+</body>
+</html>
